@@ -17,7 +17,7 @@ import { LAppLive2DManager } from './lapplive2dmanager';
 //   (): void => {
 //     // 参数初始化
 //     const defineConfig = new LAppDefine.DefineConfig('../../Resources/', [
-//       'Wanko'
+//       '魔女'
 //     ]);
 //     LAppDefine.initDefine(defineConfig);
 //     // Initialize WebGL and create the application instance
