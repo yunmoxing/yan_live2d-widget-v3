@@ -7,6 +7,90 @@ function getElement(id) {
   return document.getElementById(id);
 }
 
+function escapeHTML(text) {
+  const entities = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  };
+
+  return String(text).replace(/[&<>"']/g, char => entities[char]);
+}
+
+function normalizeText(text) {
+  return String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getTargetText(target, selector) {
+  if (!(target instanceof Element)) {
+    return '';
+  }
+
+  const matched = target.closest(selector);
+
+  if (!matched) {
+    return '';
+  }
+
+  // 优先读取元素上显式标注的文本，避免卡片/图标链接被识别成整段内容或 undefined
+  const labeled = target.closest('[data-waifu-text]');
+
+  if (labeled && matched.contains(labeled)) {
+    const label = normalizeText(labeled.dataset.waifuText);
+
+    if (label) {
+      return label;
+    }
+  }
+
+  const candidates = [
+    matched.innerText,
+    matched.textContent,
+    matched.getAttribute('aria-label'),
+    matched.getAttribute('title')
+  ];
+  let text = '';
+
+  for (const candidate of candidates) {
+    const normalized = normalizeText(candidate);
+
+    if (normalized) {
+      text = normalized;
+      break;
+    }
+  }
+
+  const chars = Array.from(text);
+
+  if (!chars.length) {
+    return '';
+  }
+
+  const maxLength = 30;
+
+  return chars.length > maxLength ? `${chars.slice(0, maxLength).join('')}…` : text;
+}
+
+function buildMessage(template, target, selector) {
+  const message = randomSelection(template);
+
+  if (!message.includes('{text}')) {
+    return message;
+  }
+
+  const text = getTargetText(target, selector);
+
+  if (!text) {
+    return null;
+  }
+
+  return message.replace('{text}', () => escapeHTML(text));
+}
+
 function slideInWaifu() {
   const waifu = getElement('waifu');
 
@@ -110,30 +194,42 @@ function loadWidget(config) {
     showMessage(welcomeMessage(), 7000, 11);
 
     window.addEventListener('mouseover', event => {
+      if (!(event.target instanceof Element)) {
+        return;
+      }
+
       for (const { selector, text } of result.mouseover) {
         if (!event.target.closest(selector)) {
           continue;
         }
 
-        const message = randomSelection(text).replace(
-          '{text}',
-          event.target.innerText
-        );
+        const message = buildMessage(text, event.target, selector);
+
+        if (!message) {
+          continue;
+        }
+
         showMessage(message, 4000, 8);
         return;
       }
     });
 
     window.addEventListener('click', event => {
+      if (!(event.target instanceof Element)) {
+        return;
+      }
+
       for (const { selector, text } of result.click) {
         if (!event.target.closest(selector)) {
           continue;
         }
 
-        const message = randomSelection(text).replace(
-          '{text}',
-          event.target.innerText
-        );
+        const message = buildMessage(text, event.target, selector);
+
+        if (!message) {
+          continue;
+        }
+
         showMessage(message, 4000, 8);
         return;
       }
